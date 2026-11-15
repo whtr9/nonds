@@ -188,8 +188,8 @@ desmond-player canvas, canvas {
 }
 
 .shoulder {
-    width: 68px !important;
-    height: 34px !important;
+    width: 34px !important;
+    height: 68px !important;
     border-radius: 8px !important;
     font-weight: bold;
     transform: scale(1.1);
