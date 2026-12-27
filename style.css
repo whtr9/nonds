@@ -226,16 +226,23 @@ a {
     padding: 10px 14px;
     background: var(--color-bg);
     opacity: 0;
+    visibility: hidden;
     transform: translateY(-6px);
     pointer-events: none;
-    transition: opacity 0.16s ease, transform 0.16s ease;
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
     z-index: 200;
 }
 
 .sav-drawer.open {
     opacity: 1;
+    visibility: visible;
     transform: translateY(0);
     pointer-events: auto;
+}
+
+.sav-drawer:not(.open),
+.sav-drawer:not(.open) * {
+    pointer-events: none !important;
 }
 
 .sav-drawer button {
@@ -243,6 +250,7 @@ a {
     text-align: left;
     padding: 2px 0;
     white-space: nowrap;
+    touch-action: manipulation;
 }
 
 /* Multi-slot save states drawer (anchored left under Save) */

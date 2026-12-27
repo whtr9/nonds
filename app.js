@@ -41,8 +41,16 @@ export function showStatus(message, isAccent = false, duration = 2600) {
 }
 window.__ndsShowStatus = showStatus;
 
-// 1. Service Worker registration
+// 1. Service Worker registration (auto-refresh once when a new SW takes over)
 if ('serviceWorker' in navigator) {
+    let swRefreshing = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !swRefreshing) {
+            swRefreshing = true;
+            window.location.reload();
+        }
+    });
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
     });

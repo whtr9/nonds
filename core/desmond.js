@@ -3651,12 +3651,14 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
         window.addEventListener('pointercancel', handlePointerRelease, { capture: true, passive: false });
 
         function isUiOverlayTarget(target) {
-            if (!target || !target.closest) return false;
+            if (!target) return false;
+            var el = target.nodeType === 3 ? target.parentElement : target;
+            if (!el || !el.closest) return false;
             return !!(
-                target.closest('.top-bar') ||
-                target.closest('.sav-drawer') ||
-                target.closest('.menu-container') ||
-                target.closest('.rom-library')
+                el.closest('.top-bar') ||
+                el.closest('.sav-drawer') ||
+                el.closest('.menu-container') ||
+                el.closest('.rom-library')
             );
         }
 
@@ -3667,7 +3669,8 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
         // Duplicate fallback specifically for mobile browsers (touchstart/touchmove/touchend)
         window.addEventListener('touchstart', function(e) {
             if (isUiOverlayTarget(e.target) || hasOpenMenuDrawer()) return;
-            if (e.target && e.target.closest && (e.target.closest('.d-pad-container') || e.target.closest('button[data-key]'))) {
+            var el = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
+            if (el && el.closest && (el.closest('.d-pad-container') || el.closest('button[data-key]'))) {
                 return;
             }
             if (e.touches && e.touches.length > 0) {
