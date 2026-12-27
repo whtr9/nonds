@@ -3606,12 +3606,8 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
                 }
                 return;
             }
-            // Allow normal clicks on top bar buttons (Load ROM, etc.)
-            if (e.target && e.target.closest && e.target.closest('.top-bar')) {
-                return;
-            }
-            // Allow normal clicks on idle screen ROM library
-            if (e.target && e.target.closest && e.target.closest('.rom-library')) {
+            // Allow normal clicks/scrolls on top bar, dropdown drawers, and idle ROM library
+            if (isUiOverlayTarget(e.target) || hasOpenMenuDrawer()) {
                 return;
             }
             // Otherwise check if the bottom touchscreen was pressed
@@ -3654,8 +3650,26 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
         window.addEventListener('pointerup', handlePointerRelease, { capture: true, passive: false });
         window.addEventListener('pointercancel', handlePointerRelease, { capture: true, passive: false });
 
+        function isUiOverlayTarget(target) {
+            if (!target || !target.closest) return false;
+            return !!(
+                target.closest('.top-bar') ||
+                target.closest('.sav-drawer') ||
+                target.closest('.menu-container') ||
+                target.closest('.rom-library')
+            );
+        }
+
+        function hasOpenMenuDrawer() {
+            return !!document.querySelector('.sav-drawer.open');
+        }
+
         // Duplicate fallback specifically for mobile browsers (touchstart/touchmove/touchend)
         window.addEventListener('touchstart', function(e) {
+            if (isUiOverlayTarget(e.target) || hasOpenMenuDrawer()) return;
+            if (e.target && e.target.closest && (e.target.closest('.d-pad-container') || e.target.closest('button[data-key]'))) {
+                return;
+            }
             if (e.touches && e.touches.length > 0) {
                 if (checkAndUpdateStylus(e.touches[0].clientX, e.touches[0].clientY, true, e.target)) {
                     e.preventDefault();
@@ -3664,6 +3678,7 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
         }, { capture: true, passive: false });
 
         window.addEventListener('touchmove', function(e) {
+            if (isUiOverlayTarget(e.target) || hasOpenMenuDrawer()) return;
             if (!touched && !window.__ndsTouched) return;
             if (e.touches && e.touches.length > 0) {
                 if (checkAndUpdateStylus(e.touches[0].clientX, e.touches[0].clientY, true, null)) {

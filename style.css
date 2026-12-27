@@ -222,6 +222,7 @@ a {
     max-width: calc(100vw - 32px);
     max-height: 70dvh;
     overflow-y: auto;
+    touch-action: pan-y;
     padding: 10px 14px;
     background: var(--color-bg);
     opacity: 0;

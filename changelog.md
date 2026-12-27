@@ -36,9 +36,10 @@ All notable changes to **nonds** (NDS Web Emulator) are documented here.
   - Added full-screen monochrome B&W SVG `<feTurbulence>` film grain overlay (`opacity: 0.09`, `mix-blend-mode: soft-light`, `pointer-events: none`).
   - Kept the centered DS dual-screen layout (intentionally skipping the `40/60` split rule).
 - **Full English Translation:** Translated all Russian UI labels, alerts, `confirm()` dialogs, tooltips, console logs, comments, and `<html lang="ru">` → `lang="en"` across `index.html`, `app.js`, `storage.js`, `style.css`, `sw.js`, and `core/desmond.js`.
-- **Service Worker Cache:** Bumped `CACHE_NAME` in `sw.js` from `nds-pwa-v4.6` → `nds-pwa-v5.3` and added `./fonts/*.woff2` to `ASSETS_TO_CACHE`.
+- **Service Worker Cache:** Bumped `CACHE_NAME` in `sw.js` from `nds-pwa-v4.6` → `nds-pwa-v5.4` and added `./fonts/*.woff2` to `ASSETS_TO_CACHE`.
 
 ### Fixed
+- **Dropdown Menu Touch Interception over Bottom Screen:** Guarded capture-phase `touchstart`, `touchmove`, and `pointerdown` stylus handlers in `core/desmond.js` so touches on `.top-bar`, `.sav-drawer`, `.menu-container`, `.rom-library`, or while any dropdown drawer is open never trigger stylus `preventDefault()` or click-through onto the DS touchscreen, and added `touch-action: pan-y` on `.sav-drawer` for mobile scrolling.
 - **Mobile Portrait Bottom Overflow:** Converted `html`/`body` to a `100dvh` flex-column shell with `.emulator-layout { flex: 1; min-height: 0; }` so `Select` and `Start` sit cleanly inside the viewport below the wrapped mobile top bar.
 - **Hover State Stickiness on Touch Devices:** Scoped `:hover` accent rules inside `@media (hover: hover)` in `style.css`.
 
