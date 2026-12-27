@@ -3,8 +3,8 @@
   "short_name": "NDS Web",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#1a1a1a",
-  "theme_color": "#1a1a1a",
+  "background_color": "#02060c",
+  "theme_color": "#02060c",
   "orientation": "portrait",
   "icons": [
     {

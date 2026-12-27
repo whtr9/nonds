@@ -1,5 +1,52 @@
+/* Self-hosted Didact Gothic for offline PWA */
+@font-face {
+    font-family: 'Didact Gothic';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('./fonts/didact-gothic-cyrillic.woff2') format('woff2');
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+    font-family: 'Didact Gothic';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('./fonts/didact-gothic-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Didact Gothic';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('./fonts/didact-gothic-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+    --color-bg: #02060c;
+    --color-text: #f7f6f2;
+    --color-accent: #5da6d4;
+    --font-main: 'Didact Gothic', sans-serif;
+}
+
+[data-theme="light"] {
+    --color-bg: #f7f6f2;
+    --color-text: #040c1a;
+    --color-accent: #2c6f9c;
+}
+
 *, *::before, *::after {
     box-sizing: border-box;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+    display: none;
 }
 
 html, body {
@@ -11,85 +58,176 @@ html, body {
     padding: 0;
     width: 100%;
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
-    background-color: #1a1a1a;
-    color: white;
-    font-family: sans-serif;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-main);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
 }
 
-body, button {
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Monochrome B&W medium film grain overlay */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.09;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+}
+
+button {
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    appearance: none;
+    -webkit-appearance: none;
     margin: 0;
     padding: 0;
-    font-family: sans-serif;
-    background-color: #1a1a1a;
-    color: white;
-    overflow: hidden;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-main);
+    font-size: 15px;
+    line-height: 1.45;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
 }
 
-/* Компактная верхняя панель */
+button:focus-visible {
+    outline: none;
+    color: var(--color-accent);
+}
+
+a {
+    color: var(--color-accent);
+    text-decoration: none;
+}
+
+/* Compact top bar without boxes, borders, or shadows */
 .top-bar {
     position: relative;
     z-index: 100;
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 8px 6px;
-    background: #2b2b2b;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    column-gap: 24px;
+    row-gap: 4px;
+    padding: 12px 16px 8px;
+    background: transparent;
+}
+
+.top-bar-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
 }
 
 .top-bar button {
-    padding: 7px 10px;
-    font-size: 13px;
-    background: #4a4a4a;
-    color: white;
-    border: 1px solid #666;
-    border-radius: 6px;
-    cursor: pointer;
+    padding: 4px 2px;
+    font-size: 15px;
+    letter-spacing: 0.01em;
     pointer-events: auto;
 }
 
-.top-bar button:active {
-    background: #666;
+.top-bar button:active:not(:disabled) {
+    color: var(--color-accent);
+}
+
+@media (hover: hover) {
+    .top-bar button:hover:not(:disabled),
+    button[data-key]:hover {
+        color: var(--color-accent);
+        opacity: 1;
+    }
 }
 
 .top-bar button:disabled {
-    opacity: 0.4;
+    opacity: 0.32;
     cursor: not-allowed;
 }
 
-#btn-mute.muted {
-    background: #7a2e2e;
-    border-color: #a34848;
+#btn-mute.muted,
+#btn-haptics.off,
+#btn-pause.paused,
+#btn-speed.fast,
+#btn-mic.active,
+#btn-autostate.off,
+#btn-screen-layout.custom,
+#btn-hide-gamepad.hidden-pad,
+#btn-gamepad-layout.xbox,
+.menu-toggle.open,
+#btn-controls-toggle.open {
+    color: var(--color-accent);
 }
 
-/* Выдвигающееся меню для Экспорта / Импорта .sav */
+/* Inline status toast (no box, border, shadow, or radius) */
+.status-toast {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translate(-50%, -4px);
+    z-index: 150;
+    max-width: 90vw;
+    text-align: center;
+    font-family: var(--font-main);
+    font-size: 14px;
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--color-text);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease, color 0.14s ease;
+}
+
+.status-toast.visible {
+    opacity: 0.78;
+    transform: translate(-50%, 0);
+}
+
+.status-toast.visible.accent {
+    color: var(--color-accent);
+    opacity: 1;
+}
+
+/* Dropdown menu for .sav export/import (no border, shadow, or radius) */
 .menu-container {
     position: relative;
 }
 
 .sav-drawer {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + 8px);
     right: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    min-width: 150px;
-    padding: 8px;
-    background: #2b2b2b;
-    border: 1px solid #555;
-    border-radius: 8px;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7);
+    gap: 8px;
+    min-width: 132px;
+    max-width: calc(100vw - 32px);
+    max-height: 70dvh;
+    overflow-y: auto;
+    padding: 10px 14px;
+    background: var(--color-bg);
     opacity: 0;
-    transform: translateY(-10px);
+    transform: translateY(-6px);
     pointer-events: none;
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transition: opacity 0.16s ease, transform 0.16s ease;
     z-index: 200;
 }
 
@@ -102,34 +240,257 @@ body, button {
 .sav-drawer button {
     width: 100%;
     text-align: left;
-    padding: 8px 10px;
+    padding: 2px 0;
     white-space: nowrap;
 }
 
+/* Multi-slot save states drawer (anchored left under Save) */
+.states-drawer {
+    left: 0;
+    right: auto;
+    min-width: 224px;
+}
+
+.states-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.state-slot-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.state-slot-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.state-slot-name {
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.state-slot-time {
+    font-size: 12px;
+    font-style: italic;
+    opacity: 0.58;
+    white-space: nowrap;
+}
+
+.state-slot-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.state-slot-actions button {
+    width: auto;
+    font-size: 14px;
+    padding: 2px 0;
+}
+
+.states-empty-note {
+    margin: 0;
+    font-size: 14px;
+    font-style: italic;
+    opacity: 0.65;
+    white-space: nowrap;
+}
+
+/* Collapsible keyboard & gamepad controls hints (whitespace only) */
+.controls-hints {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 8px;
+    min-width: 216px;
+}
+
+.controls-hints[hidden] {
+    display: none;
+}
+
+.controls-heading {
+    display: block;
+    font-style: italic;
+    font-size: 13px;
+    opacity: 0.58;
+    margin-bottom: 4px;
+}
+
+.gamepad-status {
+    display: block;
+    font-style: italic;
+    font-size: 13px;
+    opacity: 0.65;
+    margin-bottom: 6px;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gamepad-status.connected {
+    color: var(--color-accent);
+    opacity: 1;
+}
+
+.controls-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 18px;
+    row-gap: 3px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.controls-label {
+    font-style: italic;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+.controls-keys {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Main area — centered screens */
 .emulator-layout {
     position: relative;
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: space-between;
     width: 100vw;
-    height: calc(100dvh - 82px);
-    padding: 4px 4px 10px;
+    padding: 4px 8px 8px;
 }
 
-/* Увеличенный на 15% контейнер экранов (358x538) */
+body.gamepad-hidden .emulator-layout {
+    justify-content: center;
+    padding: 8px;
+}
+
+body.gamepad-hidden .controls-overlay,
+body.gamepad-hidden .system-buttons {
+    display: none;
+}
+
+/* Centered responsive dual-screen container (exact 4:3 per screen) */
 .display-area {
     position: relative;
+    display: flex;
+    flex-direction: var(--display-dir, column);
+    align-items: center;
+    justify-content: center;
+    gap: var(--display-gap, 0px);
+    z-index: 10;
+    width: var(--display-w, 358px);
+    height: var(--display-h, 538px);
+    max-width: 100%;
+    max-height: 100%;
+    flex-shrink: 0;
+}
+
+.idle-screen {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 10;
-    margin-top: 2px;
-    width: 358px;
-    height: 538px;
-    max-width: 96vw;
-    flex-shrink: 0;
+    gap: 8px;
+    padding: 24px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.display-area.is-running .idle-screen {
+    display: none;
+}
+
+.app-title {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    color: var(--color-text);
+}
+
+.idle-note {
+    margin: 0;
+    font-size: 15px;
+    font-style: italic;
+    color: var(--color-text);
+    opacity: 0.65;
+}
+
+/* Multi-ROM library list on idle screen (whitespace & accent only) */
+.rom-library {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    width: 100%;
+    max-width: 300px;
+    max-height: 290px;
+    overflow-y: auto;
+    pointer-events: auto;
+}
+
+.rom-library[hidden] {
+    display: none;
+}
+
+.rom-library-heading {
+    font-size: 13px;
+    font-style: italic;
+    opacity: 0.55;
+    margin-bottom: 2px;
+}
+
+.rom-library-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    padding: 4px 2px;
+    text-align: center;
+}
+
+.rom-library-name {
+    font-size: 15px;
+    line-height: 1.35;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rom-library-meta {
+    font-size: 13px;
+    font-style: italic;
+    opacity: 0.58;
+}
+
+@media (hover: hover) {
+    .rom-library-item:hover .rom-library-name {
+        color: var(--color-accent);
+    }
+}
+
+.rom-library-item:active .rom-library-name {
+    color: var(--color-accent);
 }
 
 desmond-player, #player {
@@ -138,36 +499,35 @@ desmond-player, #player {
     left: auto !important;
     transform: none !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: var(--display-dir, column) !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 358px !important;
-    height: 538px !important;
+    gap: var(--display-gap, 0px) !important;
+    width: var(--display-w, 358px) !important;
+    height: var(--display-h, 538px) !important;
     pointer-events: auto !important;
 }
 
 desmond-player canvas, canvas {
-    width: 358px !important;
-    height: 269px !important;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     touch-action: none;
     display: block !important;
 }
 
-/* Оверлей кнопок для портретного режима смартфона */
+/* Button overlay for smartphone portrait mode */
 .controls-overlay {
     position: relative;
     z-index: 20;
     width: 100%;
     max-width: 100vw;
-    padding: 0 10px;
-    margin-top: -85px;
+    padding: 28px 10px 0;
+    margin-top: 0;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     pointer-events: none;
-    flex-grow: 1;
+    flex-shrink: 0;
 }
 
 .controls-overlay button,
@@ -175,10 +535,10 @@ desmond-player canvas, canvas {
     pointer-events: auto;
 }
 
-/* Плечевые кнопки L и R (увеличены на 10% по диагонали внутрь экрана) */
+/* Shoulder buttons L and R */
 .shoulder-buttons {
     position: absolute;
-    top: -35px;
+    top: 0;
     left: 0;
     width: 100%;
     padding: 0 12px;
@@ -190,8 +550,7 @@ desmond-player canvas, canvas {
 .shoulder {
     width: 34px !important;
     height: 68px !important;
-    border-radius: 8px !important;
-    font-weight: bold;
+    letter-spacing: 0.06em;
     transform: scale(1.1);
 }
 
@@ -204,10 +563,10 @@ desmond-player canvas, canvas {
 }
 
 .shoulder.active {
-    transform: scale(1.03) !important;
+    transform: scale(1.02) !important;
 }
 
-/* Блоки крестовины и кнопок действий (увеличены на 10% по диагонали к центру экрана) */
+/* D-pad and action button clusters */
 .d-pad-container, .action-buttons-container {
     display: flex;
     flex-direction: column;
@@ -219,6 +578,8 @@ desmond-player canvas, canvas {
 
 .d-pad-container {
     transform-origin: bottom left;
+    pointer-events: auto;
+    touch-action: none;
 }
 
 .action-buttons-container {
@@ -237,22 +598,25 @@ desmond-player canvas, canvas {
 }
 
 button[data-key] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 46px;
     height: 46px;
-    border-radius: 50%;
-    background: rgba(60, 60, 60, 0.75);
-    border: 1.5px solid rgba(255, 255, 255, 0.45);
-    color: white;
-    font-size: 15px;
-    backdrop-filter: blur(2px);
-    cursor: pointer;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: var(--color-text);
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
 }
 
 .system-buttons {
     position: relative;
     z-index: 30;
     display: flex;
-    gap: 24px;
+    gap: 28px;
     margin-top: 4px;
     margin-bottom: 12px;
     pointer-events: none;
@@ -264,24 +628,34 @@ button[data-key] {
 .system-btn {
     width: 76px !important;
     height: 30px !important;
-    border-radius: 15px !important;
-    font-size: 13px !important;
-    background: rgba(70, 70, 70, 0.85) !important;
+    font-size: 14px !important;
+    letter-spacing: 0.06em;
+    text-transform: lowercase;
+    opacity: 0.72;
 }
 
-button.active {
-    background: rgba(255, 255, 255, 0.45) !important;
-    transform: scale(0.94);
+button[data-key].active {
+    color: var(--color-accent);
+    opacity: 1;
+    transform: scale(0.92);
 }
 
-/* Горизонтальная ориентация и ПК */
+/* Landscape orientation and desktop — screens centered, controls on sides */
 @media (min-width: 650px), (orientation: landscape) {
+    .top-bar {
+        padding: 16px 24px 8px;
+        column-gap: 36px;
+    }
+
     .emulator-layout {
         flex-direction: row;
         justify-content: center;
         align-items: center;
-        height: calc(100dvh - 55px);
-        padding-bottom: 40px;
+        padding: 4px 16px 44px;
+    }
+
+    body.gamepad-hidden .emulator-layout {
+        padding: 8px 16px;
     }
 
     .controls-overlay {
@@ -290,7 +664,7 @@ button.active {
         width: 100%;
         margin-top: 0;
         align-items: center;
-        padding: 0 28px;
+        padding: 0 36px;
     }
 
     .d-pad-container {
@@ -302,13 +676,13 @@ button.active {
     }
 
     .shoulder-buttons {
-        top: 18px;
-        padding: 0 28px;
+        top: 20px;
+        padding: 0 36px;
     }
 
     .system-buttons {
         position: absolute;
-        bottom: 10px;
+        bottom: 14px;
         margin: 0;
     }
 }

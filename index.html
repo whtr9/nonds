@@ -1,53 +1,116 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#02060c" id="meta-theme-color">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
-    <title>NDS Web Emulator</title>
+    <title>nonds — NDS Web Emulator</title>
 </head>
 <body>
-    <!-- Панель управления (Top Bar) -->
-    <div class="top-bar">
-        <input type="file" id="rom-input" accept=".nds" hidden>
-        <button id="btn-load-rom" onclick="document.getElementById('rom-input').click()">Загрузить ROM</button>
-        <button id="btn-continue" disabled>Продолжить</button>
-        <button id="btn-quick-save">Сохранить</button>
-        <button id="btn-mute" title="Включить / выключить звук">🔊</button>
+    <!-- Top Bar -->
+    <header class="top-bar">
+        <div class="top-bar-group">
+            <input type="file" id="rom-input" accept=".nds" hidden>
+            <button id="btn-load-rom" onclick="document.getElementById('rom-input').click()">Load ROM</button>
+            <button id="btn-continue" disabled>Continue</button>
 
-        <!-- Выдвигающееся меню для работы с файлами .sav -->
-        <div class="menu-container">
-            <button id="btn-menu-toggle">☰ .sav</button>
-            <div id="sav-drawer" class="sav-drawer">
-                <button id="btn-export-sav">📥 Экспорт .sav</button>
-                <input type="file" id="sav-input" accept=".sav,.dsv" hidden>
-                <button id="btn-import-sav" onclick="document.getElementById('sav-input').click()">📤 Импорт .sav</button>
+            <!-- Dropdown menu for multi-slot save states -->
+            <div class="menu-container">
+                <button id="btn-states-toggle" class="menu-toggle">Save</button>
+                <div id="states-drawer" class="sav-drawer states-drawer">
+                    <div id="states-list" class="states-list"></div>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div class="emulator-layout">
-        <!-- Контейнер для двух экранов (358x538) -->
-        <div class="display-area">
+        <div class="top-bar-group">
+            <!-- Dropdown menu for .sav files -->
+            <div class="menu-container">
+                <button id="btn-menu-toggle" class="menu-toggle">.sav</button>
+                <div id="sav-drawer" class="sav-drawer">
+                    <button id="btn-export-sav">Export .sav</button>
+                    <input type="file" id="sav-input" accept=".sav,.dsv" hidden>
+                    <button id="btn-import-sav" onclick="document.getElementById('sav-input').click()">Import .sav</button>
+                </div>
+            </div>
+
+            <!-- Dropdown menu for settings -->
+            <div class="menu-container">
+                <button id="btn-settings-toggle" class="menu-toggle">Settings</button>
+                <div id="settings-drawer" class="sav-drawer">
+                    <button id="btn-pause" title="Pause or resume emulation" disabled>Pause</button>
+                    <button id="btn-speed" title="Toggle emulation speed">Speed: 1×</button>
+                    <button id="btn-mic" title="Toggle DS microphone">Mic: Off</button>
+                    <button id="btn-mute" title="Toggle sound">Sound</button>
+                    <button id="btn-haptics" title="Toggle haptic feedback">Haptics</button>
+                    <button id="btn-autostate" title="Toggle background auto-state">Auto-State: On</button>
+                    <button id="btn-screen-layout" title="Cycle screen layout">Layout: Stacked</button>
+                    <button id="btn-hide-gamepad" title="Show or hide virtual gamepad">Gamepad: Shown</button>
+                    <button id="btn-gamepad-layout" title="Switch controller face button layout">Pad: Nintendo</button>
+                    <button id="btn-theme" title="Toggle theme">Light</button>
+                    <button id="btn-controls-toggle" aria-expanded="false" aria-controls="controls-hints">Controls</button>
+                    <div id="controls-hints" class="controls-hints" hidden>
+                        <div class="controls-section">
+                            <span class="controls-heading">Keyboard</span>
+                            <div class="controls-list">
+                                <span class="controls-label">D-Pad</span><span class="controls-keys">Arrows</span>
+                                <span class="controls-label">A / B</span><span class="controls-keys">X / Z</span>
+                                <span class="controls-label">X / Y</span><span class="controls-keys">S / A</span>
+                                <span class="controls-label">L / R</span><span class="controls-keys">Q / W</span>
+                                <span class="controls-label">Start / Select</span><span class="controls-keys">Enter / Shift</span>
+                                <span class="controls-label">Lid</span><span class="controls-keys">Backspace</span>
+                            </div>
+                        </div>
+                        <div class="controls-section">
+                            <span class="controls-heading">Gamepad (Bluetooth / USB)</span>
+                            <span id="gamepad-status" class="gamepad-status">No controller connected</span>
+                            <div class="controls-list">
+                                <span class="controls-label">D-Pad</span><span class="controls-keys">D-Pad / L-Stick</span>
+                                <span class="controls-label">A / B</span><span id="hint-pad-ab" class="controls-keys">B / A (East / South)</span>
+                                <span class="controls-label">X / Y</span><span id="hint-pad-xy" class="controls-keys">Y / X (North / West)</span>
+                                <span class="controls-label">L / R</span><span class="controls-keys">LB·LT / RB·RT</span>
+                                <span class="controls-label">Start / Select</span><span class="controls-keys">Menu / View</span>
+                                <span class="controls-label">Mic (Hold)</span><span class="controls-keys">L3</span>
+                                <span class="controls-label">Speed 2×</span><span class="controls-keys">R3</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Non-blocking inline status toast -->
+        <div id="status-toast" class="status-toast" role="status" aria-live="polite"></div>
+    </header>
+
+    <main class="emulator-layout">
+        <!-- Centered dual-screen container (358x538) -->
+        <div class="display-area" id="display-area">
+            <div class="idle-screen" id="idle-screen">
+                <h1 class="app-title">nonds</h1>
+                <p class="idle-note" id="idle-note">load a .nds file or tap Continue</p>
+                <div class="rom-library" id="rom-library" hidden></div>
+            </div>
             <desmond-player id="player"></desmond-player>
         </div>
 
-        <!-- Виртуальный геймпад (Controls Overlay) -->
+        <!-- Virtual gamepad (Controls Overlay) -->
         <div class="controls-overlay">
             <div class="shoulder-buttons">
                 <button class="shoulder shoulder-l" data-key="l">L</button>
                 <button class="shoulder shoulder-r" data-key="r">R</button>
             </div>
-            
+
             <div class="d-pad-container">
-                <button class="d-pad up" data-key="up">▲</button>
+                <button class="d-pad up" data-key="up" aria-label="Up">▲</button>
                 <div class="d-pad-middle">
-                    <button class="d-pad left" data-key="left">◀</button>
-                    <button class="d-pad right" data-key="right">▶</button>
+                    <button class="d-pad left" data-key="left" aria-label="Left">◀</button>
+                    <button class="d-pad right" data-key="right" aria-label="Right">▶</button>
                 </div>
-                <button class="d-pad down" data-key="down">▼</button>
+                <button class="d-pad down" data-key="down" aria-label="Down">▼</button>
             </div>
 
             <div class="action-buttons-container">
@@ -59,14 +122,14 @@
                 <button class="action-btn b" data-key="b">B</button>
             </div>
         </div>
-        
+
         <div class="system-buttons">
             <button class="system-btn" data-key="select">Select</button>
             <button class="system-btn" data-key="start">Start</button>
         </div>
-    </div>
+    </main>
 
-    <!-- Подключение модулей -->
+    <!-- Modules -->
     <script type="module" src="storage.js"></script>
     <script type="module" src="app.js"></script>
 </body>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nds-pwa-v4.6';
+const CACHE_NAME = 'nds-pwa-v5.3';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -6,47 +6,50 @@ const ASSETS_TO_CACHE = [
     './app.js',
     './storage.js',
     './manifest.webmanifest',
-    './core/desmond.js',   // Было desmume.js
-    './core/desmond.wasm'  // Было desmume.wasm
+    './fonts/didact-gothic-latin.woff2',
+    './fonts/didact-gothic-latin-ext.woff2',
+    './fonts/didact-gothic-cyrillic.woff2',
+    './core/desmond.js',   // Was desmume.js
+    './core/desmond.wasm'  // Was desmume.wasm
 ];
 
-// Событие install: Открытие кэша и принудительное кэширование всех статических ассетов[cite: 1]
+// install event: Open cache and precache all static assets
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            console.log('Кэширование файлов...');
+            console.log('Caching assets...');
             return cache.addAll(ASSETS_TO_CACHE);
         }).then(() => {
-            // Вызов self.skipWaiting() для немедленной активации новой версии[cite: 1]
+            // Call self.skipWaiting() to activate the new version immediately
             return self.skipWaiting();
         })
     );
 });
 
-// Событие activate: Очистка старых версий кэша[cite: 1]
+// activate event: Clean up old cache versions
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((cacheNames) => {
             return Promise.all(
                 cacheNames.map((cacheName) => {
                     if (cacheName !== CACHE_NAME) {
-                        console.log('Удаление старого кэша:', cacheName);
+                        console.log('Deleting old cache:', cacheName);
                         return caches.delete(cacheName);
                     }
                 })
             );
         }).then(() => {
-            // Вызов self.clients.claim() для немедленного контроля над клиентами[cite: 1]
+            // Call self.clients.claim() to take control of clients immediately
             return self.clients.claim();
         })
     );
 });
 
-// Событие fetch: Стратегия Cache First, falling back to Network[cite: 1]
+// fetch event: Cache First, falling back to Network strategy
 self.addEventListener('fetch', (event) => {
     event.respondWith(
         caches.match(event.request).then((cachedResponse) => {
-            // Запросы сначала ищутся в локальном кэше, что гарантирует мгновенный запуск[cite: 1]
+            // Look up requests in local cache first for instant startup
             if (cachedResponse) {
                 return cachedResponse;
             }

@@ -2803,32 +2803,41 @@ module.exports = localforage_js;
       <style>
         :host {
           display: flex !important;
-          flex-direction: column !important;
+          flex-direction: var(--display-dir, column) !important;
           align-items: center !important;
           justify-content: center !important;
-          width: 358px !important;
-          height: 538px !important;
+          gap: var(--display-gap, 0px) !important;
+          width: var(--display-w, 358px) !important;
+          height: var(--display-h, 538px) !important;
           user-select: none;
           -webkit-user-select: none;
           touch-action: none;
         }
         #player {
           display: flex;
-          flex-direction: column;
+          flex-direction: var(--display-dir, column);
           align-items: center;
           justify-content: center;
-          width: 358px;
-          height: 538px;
+          gap: var(--display-gap, 0px);
+          width: var(--display-w, 358px);
+          height: var(--display-h, 538px);
           touch-action: none;
         }
         canvas {
-          width: 358px !important;
-          height: 269px !important;
           display: block !important;
           image-rendering: pixelated;
           image-rendering: crisp-edges;
           touch-action: none !important;
           pointer-events: auto !important;
+          flex-shrink: 0;
+        }
+        #top {
+          width: var(--top-w, 358px);
+          height: var(--top-h, 269px);
+        }
+        #bottom {
+          width: var(--bot-w, 358px);
+          height: var(--bot-h, 269px);
         }
       </style>
       <div id="player">
@@ -2995,6 +3004,7 @@ console.log("loaded");
         }
 
         var emuKeyState = new Array(14).fill(false);
+        var gamepadKeyState = new Array(14).fill(false);
         var uiButtonState = new Array(14).fill(false);
         const emuKeyNames = ["right", "left", "down", "up", "select", "start", "b", "a", "y", "x", "l", "r", "debug", "lid"]
         var vkMap = {}
@@ -3010,6 +3020,8 @@ console.log("loaded");
         var emuGameID = 'unknown'
         var emuIsRunning = false
         var emuIsGameLoaded = false
+        var emuSpeedMultiplier = 1
+        var emuMicActive = false
 
         var fileInput = $id('rom')
         var romSize = 0
@@ -3054,19 +3066,30 @@ console.log("loaded");
             var extKeys = window.__ndsKeys || {};
             for (var i = 0; i < 14; i++) {
                 var kName = emuKeyNames[i];
-                if (emuKeyState[i] || extKeys[kName]) {
+                if (emuKeyState[i] || gamepadKeyState[i] || extKeys[kName]) {
                     keyMask |= 1 << i;
                 }
             }
-            var mic = emuKeyState[11] || extKeys['r'];
+            var mic = !!(emuMicActive || gamepadMicActive || extKeys['mic']);
             if (mic) {
                 keyMask |= 1 << 14;
             }
 
-            // Берем координаты тачскрина либо из внутреннего обработчика, либо из window
+            // Read touchscreen coordinates from either the internal handler or window
             var activeTouched = window.__ndsTouched !== undefined ? window.__ndsTouched : touched;
             var activeTouchX = window.__ndsTouchX !== undefined ? window.__ndsTouchX : touchX;
             var activeTouchY = window.__ndsTouchY !== undefined ? window.__ndsTouchY : touchY;
+
+            // Fast-forward (2x): step an extra frame and drain its audio buffer to avoid distortion
+            if (emuSpeedMultiplier >= 2) {
+                Module._runFrame(0, keyMask, activeTouched, activeTouchX, activeTouchY)
+                if (audioWorkletNode) {
+                    try {
+                        Module._fillAudioBuffer(4096)
+                    } catch (_) {}
+                }
+                frameCount += 1
+            }
 
             if (config.powerSave) {
                 Module._runFrame(0, keyMask, activeTouched, activeTouchX, activeTouchY)
@@ -3088,7 +3111,7 @@ console.log("loaded");
             }
 
             frameCount += 1
-            // Вызываем проверку сохранения каждые 60 кадров (~1 раз в секунду)
+            // Check for save updates every 60 frames (~once per second)
             if (frameCount % 60 === 0) {
                 checkSaveGame()
             }
@@ -3106,7 +3129,7 @@ console.log("loaded");
 
         var currentRomBufPtr = 0;
 
-        // Экспортируем функцию принудительного чтения/записи .sav из памяти ядра наружу для app.js
+        // Expose helper to force reading/writing .sav from core memory for app.js
         window.__desmondExtractSave = async function() {
             if (!emuIsGameLoaded) return null;
             if (Module._savGetSize) {
@@ -3121,7 +3144,7 @@ console.log("loaded");
                     return buf;
                 }
             }
-            // Fallback: если _savGetSize() вернул 0, проверяем внутренний localforage ядра
+            // Fallback: if _savGetSize() returned 0, check the core's internal localforage
             if (typeof gameID !== 'undefined' && gameID) {
                 var cached = await localforage.getItem('sav-' + gameID);
                 if (cached) {
@@ -3146,11 +3169,11 @@ console.log("loaded");
             }
         };
 
-        // Создание полного слепка состояния эмулятора (Save State в ту же секунду)
+        // Create a full emulator state snapshot (instant Save State)
         window.__desmondCaptureState = function() {
             if (!emuIsGameLoaded || !Module.HEAPU8) return null;
             var wasRunning = emuIsRunning;
-            emuIsRunning = false; // Ставим кадр на паузу на время снятия дампа
+            emuIsRunning = false; // Pause emulation while capturing the dump
 
             try {
                 var heapU8 = Module.HEAPU8;
@@ -3159,7 +3182,7 @@ console.log("loaded");
                 var CHUNK_SIZE = 65536; // 64 KB
                 var numChunks = Math.ceil(totalLen / CHUNK_SIZE);
 
-                // Диапазон памяти, где лежит сам ROM (пропускаем его, т.к. ROM грузится отдельно)
+                // Memory range holding the ROM itself (skip it since the ROM is loaded separately)
                 var romStartChunk = currentRomBufPtr > 0 ? Math.floor(currentRomBufPtr / CHUNK_SIZE) : -1;
                 var romEndChunk = (currentRomBufPtr > 0 && romSize > 0)
                     ? Math.floor((currentRomBufPtr + romSize) / CHUNK_SIZE)
@@ -3185,11 +3208,11 @@ console.log("loaded");
                     }
                 }
 
-                // Формат бинарного слепка:
-                // [0..3]: магическое число 0x44535354 ("DSST")
-                // [4..7]: количество активных чанков (N)
-                // [8..8+N*4-1]: индексы ненулевых чанков (Uint32)
-                // [8+N*4...]: данные самих чанков по 65536 байт
+                // Binary snapshot format:
+                // [0..3]: magic number 0x44535354 ("DSST")
+                // [4..7]: number of active chunks (N)
+                // [8..8+N*4-1]: indices of non-zero chunks (Uint32)
+                // [8+N*4...]: chunk data, 65536 bytes each
                 var headerSize = 8 + activeChunks.length * 4;
                 var outBuf = new Uint8Array(headerSize + activeChunks.length * CHUNK_SIZE);
                 var outView = new DataView(outBuf.buffer);
@@ -3215,12 +3238,12 @@ console.log("loaded");
             }
         };
 
-        // Восстановление слепка состояния эмулятора в ту же секунду
+        // Restore an emulator state snapshot to the exact same moment
         window.__desmondRestoreState = function(stateBuf) {
             if (!emuIsGameLoaded || !Module.HEAPU8 || !stateBuf || stateBuf.byteLength < 8) return false;
             var view = new DataView(stateBuf.buffer, stateBuf.byteOffset, stateBuf.byteLength);
             if (view.getUint32(0, true) !== 0x44535354) {
-                console.error('Неверный формат Save State');
+                console.error('Invalid Save State format');
                 return false;
             }
 
@@ -3238,7 +3261,7 @@ console.log("loaded");
                     ? Math.floor((currentRomBufPtr + romSize) / CHUNK_SIZE)
                     : -1;
 
-                // 1. Очищаем всю память кроме области ROM
+                // 1. Clear all memory except the ROM region
                 for (var c = 0; c < numChunks; c++) {
                     if (c > romStartChunk && c < romEndChunk) continue;
                     var start = c * CHUNK_SIZE;
@@ -3246,7 +3269,7 @@ console.log("loaded");
                     heapU8.fill(0, start, end);
                 }
 
-                // 2. Записываем сохранённые чанки на свои места
+                // 2. Write saved chunks back to their positions
                 var activeCount = view.getUint32(4, true);
                 var dataOffset = 8 + activeCount * 4;
 
@@ -3258,7 +3281,7 @@ console.log("loaded");
                     dataOffset += CHUNK_SIZE;
                 }
 
-                // 3. Перепривязываем экранные буферы и звук, и сразу отрисовываем сохранённый кадр
+                // 3. Rebind screen buffers and audio, then immediately draw the saved frame
                 var fb = Module._getSymbol(4);
                 for (var i = 0; i < 2; i++) {
                     FB[i] = new ImageData(new Uint8ClampedArray(Module.HEAPU8.buffer).subarray(fb + 256 * 192 * 4 * i, fb + 256 * 192 * 4 * (i + 1)), 256, 192);
@@ -3336,12 +3359,12 @@ console.log("loaded");
             emuIsRunning = true
             shadow.querySelector("#player").hidden = false;
 
-            // Если есть отложенный быстрый слепок (Save State) — накатываем его сразу после старта ROM!
+            // If a pending quick Save State exists, restore it right after the ROM starts
             if (window.__pendingQuickState) {
                 var stateToRestore = window.__pendingQuickState;
                 window.__pendingQuickState = null;
                 window.__desmondRestoreState(stateToRestore);
-                console.log('Точный момент игры (Save State) успешно восстановлен!');
+                console.log('Exact game state (Save State) restored successfully!');
             }
 
             callPlugin('loaded', gameID)
@@ -3352,7 +3375,7 @@ console.log("loaded");
             if (audioContext) {
                 if (window.__ndsMuted && audioContext.state === 'running') {
                     audioContext.suspend();
-                } else if (!window.__ndsMuted && audioContext.state !== 'running') {
+                } else if (!window.__ndsMuted && emuIsRunning && audioContext.state !== 'running') {
                     audioContext.resume();
                 }
             }
@@ -3370,8 +3393,18 @@ console.log("loaded");
             }
         };
 
+        window.__desmondSetSpeed = function(multiplier) {
+            emuSpeedMultiplier = multiplier >= 2 ? 2 : 1;
+        };
+
+        window.__desmondSetMic = function(active) {
+            emuMicActive = !!active;
+            window.__ndsKeys = window.__ndsKeys || {};
+            window.__ndsKeys['mic'] = emuMicActive;
+        };
+
         function tryInitSound() {
-            if (window.__ndsMuted) return;
+            if (window.__ndsMuted || (emuIsGameLoaded && !emuIsRunning)) return;
             try {
                 if (audioContext) {
                     if (audioContext.state != 'running') {
@@ -3482,15 +3515,86 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
             return true;
         }
 
-        // Отслеживаем активные нажатия по pointerId, чтобы работал мультитач (например, бег B + крестовина)
+        // Track active presses by pointerId so multitouch works (e.g., run B + D-pad)
         var activePointers = {};
+        var dpadKeys = ['up', 'down', 'left', 'right'];
+
+        function getDpadDirectionsFromPoint(container, clientX, clientY, fallbackKey) {
+            var rect = container.getBoundingClientRect();
+            var cx = rect.left + rect.width / 2;
+            var cy = rect.top + rect.height / 2;
+            var dx = clientX - cx;
+            var dy = clientY - cy;
+            var dist = Math.hypot(dx, dy);
+            var deadzone = Math.min(rect.width, rect.height) * 0.12;
+
+            if (dist < deadzone) {
+                return fallbackKey ? [fallbackKey] : [];
+            }
+
+            // Divide 360 deg into 8 equal 45-deg sectors for smooth 8-way diagonals
+            var angle = Math.atan2(dy, dx) * (180 / Math.PI);
+            if (angle >= -22.5 && angle < 22.5) return ['right'];
+            if (angle >= 22.5 && angle < 67.5) return ['right', 'down'];
+            if (angle >= 67.5 && angle < 112.5) return ['down'];
+            if (angle >= 112.5 && angle < 157.5) return ['left', 'down'];
+            if (angle >= 157.5 || angle < -157.5) return ['left'];
+            if (angle >= -157.5 && angle < -112.5) return ['left', 'up'];
+            if (angle >= -112.5 && angle < -67.5) return ['up'];
+            return ['right', 'up'];
+        }
+
+        function applyDpadDirections(ptr, nextDirs) {
+            var prevDirs = ptr.dirs || [];
+            var changed = prevDirs.length !== nextDirs.length ||
+                nextDirs.some(function(d) { return prevDirs.indexOf(d) === -1; });
+            if (!changed) return;
+
+            ptr.dirs = nextDirs;
+            window.__ndsKeys = window.__ndsKeys || {};
+
+            for (var i = 0; i < dpadKeys.length; i++) {
+                var dir = dpadKeys[i];
+                var isActive = nextDirs.indexOf(dir) !== -1;
+                var idx = keyNameToKeyId[dir];
+                if (idx !== undefined && idx >= 0) {
+                    emuKeyState[idx] = isActive;
+                }
+                window.__ndsKeys[dir] = isActive;
+                var dirBtn = ptr.container.querySelector('button[data-key="' + dir + '"]');
+                if (dirBtn) {
+                    dirBtn.classList.toggle('active', isActive);
+                }
+            }
+
+            if (nextDirs.length > 0 && window.__ndsVibrate) {
+                window.__ndsVibrate(8);
+            }
+        }
 
         window.addEventListener('pointerdown', function(e) {
             tryInitSound();
+
+            // Thumb-rolling 8-way D-pad capture (supports sliding across directions/diagonals)
+            var dpadContainer = e.target && e.target.closest ? e.target.closest('.d-pad-container') : null;
+            if (dpadContainer) {
+                e.preventDefault();
+                e.stopPropagation();
+                var tappedBtn = e.target.closest('button[data-key]');
+                var fallbackKey = tappedBtn ? tappedBtn.getAttribute('data-key') : null;
+                var ptr = { dpad: true, container: dpadContainer, dirs: [] };
+                activePointers[e.pointerId] = ptr;
+                applyDpadDirections(ptr, getDpadDirectionsFromPoint(dpadContainer, e.clientX, e.clientY, fallbackKey));
+                return;
+            }
+
             var btn = e.target && e.target.closest ? e.target.closest('button[data-key]') : null;
             if (btn) {
                 e.preventDefault();
                 e.stopPropagation();
+                if (window.__ndsVibrate) {
+                    window.__ndsVibrate();
+                }
                 var key = btn.getAttribute('data-key');
                 var idx = keyNameToKeyId[key];
                 if (idx !== undefined && idx >= 0) {
@@ -3502,11 +3606,15 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
                 }
                 return;
             }
-            // Если это кнопки верхней панели (Загрузить ROM и т.д.) — пропускаем штатный клик
+            // Allow normal clicks on top bar buttons (Load ROM, etc.)
             if (e.target && e.target.closest && e.target.closest('.top-bar')) {
                 return;
             }
-            // Иначе проверяем нажатие на нижний сенсорный экран
+            // Allow normal clicks on idle screen ROM library
+            if (e.target && e.target.closest && e.target.closest('.rom-library')) {
+                return;
+            }
+            // Otherwise check if the bottom touchscreen was pressed
             if (checkAndUpdateStylus(e.clientX, e.clientY, true)) {
                 e.preventDefault();
                 activePointers[e.pointerId] = { stylus: true };
@@ -3515,7 +3623,11 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
 
         window.addEventListener('pointermove', function(e) {
             var ptr = activePointers[e.pointerId];
-            if (ptr && ptr.stylus) {
+            if (!ptr) return;
+            if (ptr.dpad) {
+                e.preventDefault();
+                applyDpadDirections(ptr, getDpadDirectionsFromPoint(ptr.container, e.clientX, e.clientY, null));
+            } else if (ptr.stylus) {
                 e.preventDefault();
                 checkAndUpdateStylus(e.clientX, e.clientY, true);
             }
@@ -3526,7 +3638,9 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
             if (!ptr) return;
             delete activePointers[e.pointerId];
 
-            if (ptr.stylus) {
+            if (ptr.dpad) {
+                applyDpadDirections(ptr, []);
+            } else if (ptr.stylus) {
                 checkAndUpdateStylus(0, 0, false);
             } else if (ptr.key !== undefined) {
                 ptr.btn.classList.remove('active');
@@ -3540,7 +3654,7 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
         window.addEventListener('pointerup', handlePointerRelease, { capture: true, passive: false });
         window.addEventListener('pointercancel', handlePointerRelease, { capture: true, passive: false });
 
-        // Дублирующий fallback специально для мобильных браузеров (touchstart/touchmove/touchend)
+        // Duplicate fallback specifically for mobile browsers (touchstart/touchmove/touchend)
         window.addEventListener('touchstart', function(e) {
             if (e.touches && e.touches.length > 0) {
                 if (checkAndUpdateStylus(e.touches[0].clientX, e.touches[0].clientY, true, e.target)) {
@@ -3573,7 +3687,7 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
             return -1
         }
 
-        // Открываем прямое управление кнопками для app.js без костылей с KeyboardEvent
+        // Expose direct button control for app.js without KeyboardEvent workarounds
         window.__desmondSetButton = function(keyName, isDown) {
             tryInitSound();
             var idx = keyNameToKeyId[keyName];
@@ -3597,54 +3711,136 @@ registerProcessor('my-worklet', MyAudioWorklet)`], {type: "text/javascript"}))).
             }
         };
 
-        var currentConnectedGamepad = -1
-        var gamePadKeyMap = {
-            a: 1,
-            b: 0,
-            x: 3,
-            y: 2,
-            l: 4,
-            r: 5,
-            'select': 9,
-            'start': 16,
-            'up': 12,
-            'down': 13,
-            'left': 14,
-            'right': 15
+        var currentConnectedGamepad = -1;
+        var gamepadMicActive = false;
+        var prevR3Pressed = false;
+        var gamepadLayout = window.__ndsGamepadLayout === 'xbox' ? 'xbox' : 'nintendo';
+
+        window.__desmondSetGamepadLayout = function(layout) {
+            gamepadLayout = layout === 'xbox' ? 'xbox' : 'nintendo';
+        };
+
+        function isGamepadButtonPressed(gamepad, idx, threshold) {
+            if (!gamepad || !gamepad.buttons || idx < 0 || idx >= gamepad.buttons.length) {
+                return false;
+            }
+            var btn = gamepad.buttons[idx];
+            if (!btn) return false;
+            if (typeof threshold === 'number') {
+                return btn.pressed || (typeof btn.value === 'number' && btn.value > threshold);
+            }
+            return !!btn.pressed || (typeof btn.value === 'number' && btn.value > 0.5);
+        }
+
+        function findActiveGamepad() {
+            if (typeof navigator.getGamepads !== 'function') return null;
+            var pads = navigator.getGamepads();
+            if (!pads) return null;
+
+            if (currentConnectedGamepad >= 0 && pads[currentConnectedGamepad] && pads[currentConnectedGamepad].connected) {
+                return pads[currentConnectedGamepad];
+            }
+
+            // Auto-detect already-connected Bluetooth/USB gamepads (prefer standard mapping)
+            var fallback = null;
+            for (var i = 0; i < pads.length; i++) {
+                var p = pads[i];
+                if (p && p.connected) {
+                    if (p.mapping === 'standard') {
+                        currentConnectedGamepad = p.index;
+                        return p;
+                    }
+                    if (!fallback) fallback = p;
+                }
+            }
+            if (fallback) {
+                currentConnectedGamepad = fallback.index;
+                return fallback;
+            }
+            currentConnectedGamepad = -1;
+            return null;
         }
 
         window.addEventListener("gamepadconnected", function (e) {
-            currentConnectedGamepad = e.gamepad.index
+            if (e.gamepad) {
+                currentConnectedGamepad = e.gamepad.index;
+            }
+        });
+
+        window.addEventListener("gamepaddisconnected", function (e) {
+            if (e.gamepad && e.gamepad.index === currentConnectedGamepad) {
+                currentConnectedGamepad = -1;
+                gamepadKeyState.fill(false);
+                gamepadMicActive = false;
+                prevR3Pressed = false;
+            }
         });
 
         function processGamepadInput() {
-            if (currentConnectedGamepad < 0) {
-                return
-            }
-            var gamepad = navigator.getGamepads()[currentConnectedGamepad]
+            var gamepad = findActiveGamepad();
             if (!gamepad) {
-                currentConnectedGamepad = -1
-                return
+                gamepadKeyState.fill(false);
+                gamepadMicActive = false;
+                prevR3Pressed = false;
+                return;
             }
-            for (var i = 0; i < emuKeyState.length; i++) {
-                emuKeyState[i] = false
+
+            gamepadKeyState.fill(false);
+
+            // Face buttons: Nintendo positional (default) vs Xbox label matching
+            var isXboxLayout = gamepadLayout === 'xbox';
+            var btnA = isXboxLayout ? 0 : 1; // South (Xbox A) vs East (DS A)
+            var btnB = isXboxLayout ? 1 : 0; // East (Xbox B) vs South (DS B)
+            var btnX = isXboxLayout ? 2 : 3; // West (Xbox X) vs North (DS X)
+            var btnY = isXboxLayout ? 3 : 2; // North (Xbox Y) vs West (DS Y)
+
+            if (isGamepadButtonPressed(gamepad, btnA)) gamepadKeyState[keyNameToKeyId['a']] = true;
+            if (isGamepadButtonPressed(gamepad, btnB)) gamepadKeyState[keyNameToKeyId['b']] = true;
+            if (isGamepadButtonPressed(gamepad, btnX)) gamepadKeyState[keyNameToKeyId['x']] = true;
+            if (isGamepadButtonPressed(gamepad, btnY)) gamepadKeyState[keyNameToKeyId['y']] = true;
+
+            // Shoulders & Triggers (LB/LT -> L, RB/RT -> R)
+            if (isGamepadButtonPressed(gamepad, 4) || isGamepadButtonPressed(gamepad, 6, 0.35)) {
+                gamepadKeyState[keyNameToKeyId['l']] = true;
             }
-            for (var k in gamePadKeyMap) {
-                if (gamepad.buttons[gamePadKeyMap[k]].pressed) {
-                    emuKeyState[keyNameToKeyId[k]] = true
+            if (isGamepadButtonPressed(gamepad, 5) || isGamepadButtonPressed(gamepad, 7, 0.35)) {
+                gamepadKeyState[keyNameToKeyId['r']] = true;
+            }
+
+            // Standard W3C Select (8 = View/Share) & Start (9 = Menu/Options)
+            if (isGamepadButtonPressed(gamepad, 8)) gamepadKeyState[keyNameToKeyId['select']] = true;
+            if (isGamepadButtonPressed(gamepad, 9)) gamepadKeyState[keyNameToKeyId['start']] = true;
+
+            // D-Pad buttons (12..15)
+            if (isGamepadButtonPressed(gamepad, 12)) gamepadKeyState[keyNameToKeyId['up']] = true;
+            if (isGamepadButtonPressed(gamepad, 13)) gamepadKeyState[keyNameToKeyId['down']] = true;
+            if (isGamepadButtonPressed(gamepad, 14)) gamepadKeyState[keyNameToKeyId['left']] = true;
+            if (isGamepadButtonPressed(gamepad, 15)) gamepadKeyState[keyNameToKeyId['right']] = true;
+
+            // Left analog stick with 0.35 deadzone
+            if (gamepad.axes && gamepad.axes.length >= 2) {
+                if (gamepad.axes[0] < -0.35) gamepadKeyState[keyNameToKeyId['left']] = true;
+                if (gamepad.axes[0] > 0.35) gamepadKeyState[keyNameToKeyId['right']] = true;
+                if (gamepad.axes[1] < -0.35) gamepadKeyState[keyNameToKeyId['up']] = true;
+                if (gamepad.axes[1] > 0.35) gamepadKeyState[keyNameToKeyId['down']] = true;
+            }
+
+            // L3 (10): Hold for DS Microphone
+            gamepadMicActive = isGamepadButtonPressed(gamepad, 10);
+
+            // R3 (11): Edge-triggered Fast-Forward (1x / 2x) toggle
+            var r3Pressed = isGamepadButtonPressed(gamepad, 11);
+            if (r3Pressed && !prevR3Pressed && typeof window.__onDesmondToggleSpeed === 'function') {
+                window.__onDesmondToggleSpeed();
+            }
+            prevR3Pressed = r3Pressed;
+
+            // Unlock Web Audio on first controller input
+            for (var j = 0; j < gamepadKeyState.length; j++) {
+                if (gamepadKeyState[j]) {
+                    tryInitSound();
+                    break;
                 }
-            }
-            if (gamepad.axes[0] < -0.5) {
-                emuKeyState[keyNameToKeyId['left']] = true
-            }
-            if (gamepad.axes[0] > 0.5) {
-                emuKeyState[keyNameToKeyId['right']] = true
-            }
-            if (gamepad.axes[1] < -0.5) {
-                emuKeyState[keyNameToKeyId['up']] = true
-            }
-            if (gamepad.axes[1] > 0.5) {
-                emuKeyState[keyNameToKeyId['down']] = true
             }
         }
         
